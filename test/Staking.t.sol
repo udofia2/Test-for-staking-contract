@@ -251,8 +251,6 @@ contract StakingTest is Test {
     }
 
     function test_min_function_coverage() public {
-        // This is tested implicitly in lastTimeRewardApplicable
-        // but we can verify both branches work
         vm.prank(owner);
         staking.setRewardsDuration(1 weeks);
 
@@ -275,7 +273,7 @@ contract StakingTest is Test {
 function test_stake_insufficient_balance() public {
     vm.startPrank(bob);
     stakingToken.approve(address(staking), type(uint256).max);
-    // Expect any revert (MockERC20 custom error selector not available here)
+    // Expect any revert
     vm.expectRevert();
     staking.stake(1e18);
     vm.stopPrank();
@@ -284,7 +282,7 @@ function test_stake_insufficient_allowance() public {
     deal(address(stakingToken), bob, 1e18);
     vm.startPrank(bob);
     stakingToken.approve(address(staking), 0.5e18);
-    // Expect any revert (MockERC20 custom error selector not available here)
+    // Expect any revert
     vm.expectRevert();
     staking.stake(1e18);
     vm.stopPrank();

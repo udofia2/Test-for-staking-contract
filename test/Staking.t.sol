@@ -172,7 +172,7 @@ contract StakingTest is Test {
         assertGt(staking.rewardPerToken(), 0);
     }
 
-        function test_earned_function() public {
+    function test_earned_function() public {
         test_can_stake_successfully();
 
         vm.startPrank(owner);
@@ -271,4 +271,67 @@ contract StakingTest is Test {
         uint256 result2 = staking.lastTimeRewardApplicable();
         assertEq(result2, staking.finishAt());
     }
+
+function test_stake_insufficient_balance() public {
+    vm.startPrank(bob);
+    stakingToken.approve(address(staking), type(uint256).max);
+    // Expect any revert (MockERC20 custom error selector not available here)
+    vm.expectRevert();
+    staking.stake(1e18);
+    vm.stopPrank();
+}
+function test_stake_insufficient_allowance() public {
+    deal(address(stakingToken), bob, 1e18);
+    vm.startPrank(bob);
+    stakingToken.approve(address(staking), 0.5e18);
+    // Expect any revert (MockERC20 custom error selector not available here)
+    vm.expectRevert();
+    staking.stake(1e18);
+    vm.stopPrank();
+}
+
+function test_getReward_transfers_rewards() public {
+    deal(address(stakingToken), bob, 5e18);
+    vm.startPrank(bob);
+    stakingToken.approve(address(staking), type(uint256).max);
+    staking.stake(5e18);
+    vm.stopPrank();
+    vm.prank(owner);
+    staking.setRewardsDuration(1 weeks);
+    deal(address(rewardToken), owner, 100 ether);
+    vm.startPrank(owner);
+    rewardToken.transfer(address(staking), 100 ether);
+    staking.notifyRewardAmount(100 ether);
+    vm.stopPrank();
+    vm.warp(block.timestamp + 1 days);
+    vm.startPrank(bob);
+    uint256 balanceBefore = rewardToken.balanceOf(bob);
+    staking.getReward();
+    assertGt(rewardToken.balanceOf(bob), balanceBefore);
+    vm.stopPrank();
+}
+
+function test_notifyRewardAmount_finishAt_passed() public {
+    vm.prank(owner);
+    staking.setRewardsDuration(1 weeks);
+    deal(address(rewardToken), owner, 100 ether);
+    vm.startPrank(owner);
+    rewardToken.transfer(address(staking), 100 ether);
+    staking.notifyRewardAmount(100 ether);
+    vm.warp(block.timestamp + 1 weeks + 1);
+    staking.notifyRewardAmount(50 ether);
+    assertEq(staking.rewardRate(), uint256(50 ether) / uint256(1 weeks));
+    vm.stopPrank();
+}
+
+function test_updateReward_address_zero() public {
+    vm.prank(owner);
+    staking.setRewardsDuration(1 weeks);
+    deal(address(rewardToken), owner, 100 ether);
+    vm.startPrank(owner);
+    rewardToken.transfer(address(staking), 100 ether);
+    staking.notifyRewardAmount(100 ether);
+    assertEq(staking.rewards(address(0)), 0);
+    vm.stopPrank();
+}
 }
